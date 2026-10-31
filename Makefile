@@ -45,10 +45,10 @@ bench: ## Build the optimized benchmark server (never benchmark a sanitizer buil
 	@echo "run: taskset -c 0-3 build/release/benchmarks/cpp/kio_http_bench --workers=4 --no-dispatch"
 
 fmt: ## Format every tracked C++ file in place
-	git ls-files '*.cc' '*.cpp' '*.h' '*.hpp' ':!include/libs' ':!external_libraries' | xargs $(CLANG_FORMAT) -i
+	git ls-files '*.cc' '*.cpp' '*.h' '*.hpp' | xargs $(CLANG_FORMAT) -i
 
 fmt-check: ## Fail if any file is not formatted
-	git ls-files '*.cc' '*.cpp' '*.h' '*.hpp' ':!include/libs' ':!external_libraries' | xargs $(CLANG_FORMAT) --dry-run --Werror
+	git ls-files '*.cc' '*.cpp' '*.h' '*.hpp' | xargs $(CLANG_FORMAT) --dry-run --Werror
 
 tidy: build ## Run clang-tidy over src/ using the dev compile database
 	$(CLANG_TIDY) -p build/dev -quiet 'src/.*'

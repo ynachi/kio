@@ -12,6 +12,5 @@ CMakeFiles/
 .github/
 build/
 .vscode/
-external_libraries/
 Makefile
 *.cbp
