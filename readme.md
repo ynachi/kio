@@ -66,8 +66,13 @@ recorded in `design-notes/sharding.md` (~143k req/s/core on the v2 loop vs
 
 ## Requirements
 
-- **OS**: Linux 5.19+ (`IORING_SETUP_SINGLE_ISSUER` + `DEFER_TASKRUN`);
-  tested on kernels 6.8 and 7.0.
+- **OS**: Linux 6.8+ (`IORING_SETUP_SINGLE_ISSUER` + `DEFER_TASKRUN` +
+  `IORING_ENTER_EXT_ARG` with a timeout); tested on kernels 6.8, 7.0 and 7.2.
+  The floor is the stop mechanism: `run(st)` observes a stop through a 50 ms
+  in-kernel deadline on the blocked wait (`design-notes/shutdown.md` §4), and
+  that deadline rides inside `io_uring_enter`'s extended argument — a 6.8
+  feature. A kernel without it cannot be woken to observe a stop while an
+  operation is pending.
 - **Compiler**: C++23. Clang 20/22 verified. GCC currently ICEs — use
   clang.
 - **Libraries**: liburing (2.9 tested), CMake 3.25+.

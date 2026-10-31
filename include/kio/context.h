@@ -187,13 +187,6 @@ private:
     // no cache line.
     mutable pid_t owner_tid_ = 0;
 
-    // wake up mechanism
-    // For now, the eventfd is used to wake up the thread, not for cross-thread work stealing
-    UniqueFd wake_fd_{};
-    std::uint64_t wake_buf_ = 0;
-    bool wake_armed_ = false;
-    void arm_wake() noexcept;
-
     io_uring_sqe* get_sqe(unsigned reserve = 1) noexcept;
     void submit_or_die() noexcept;
 

@@ -142,13 +142,14 @@ moved via files or serialized pages, never shared memory.
 ## 6. Architectural fact to keep recorded
 
 v2 is not cross-thread-free merely by preference — it is **unwakeable
-cross-thread by construction**: Phase 2 blocks in `submit_and_wait` with no
-deadline, and `SINGLE_ISSUER` + `DEFER_TASKRUN` forbid a foreign thread
-entering the ring. A cross-thread post would sit until the next unrelated
-completion. If cross-thread ever becomes necessary, the known price is: an
-eventfd armed in the ring as the wake channel + a mailbox + optional
-TransferTo-style migration — all of which existed in v1 and all of whose
-pitfalls are documented in v1's `I3` comment.
+cross-thread by construction**: Phase 2 blocks until a completion arrives
+(and the 50 ms stop tick wakes the LOOP, never a foreign thread's work),
+while `SINGLE_ISSUER` + `DEFER_TASKRUN` forbid a foreign thread entering the
+ring. A cross-thread post would sit until the next unrelated completion. If
+cross-thread ever becomes necessary, the known price is: an eventfd armed in
+the ring as the wake channel + a mailbox + optional TransferTo-style migration
+— all of which existed in v1 and all of whose pitfalls are documented in v1's
+`I3` comment.
 
 ## 7. Current build inventory against this discipline
 

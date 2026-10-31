@@ -524,12 +524,11 @@ TEST(RunLoopTest, SourceDestroyedWithoutRequestStillQuiesces)
     EXPECT_EQ(g_completed, 1);
 }
 
-// Pin: arm_wake() takes an SQE through get_sqe(); on a full SQ that
-// submits from inside the arming. The completions it produces must still
-// be reaped and resumed -- run() must not block in submit_and_wait with
-// runnable work. An 8-entry ring, 8 already-ready polls (they complete
-// while being armed), stop possible so arm_wake runs on the full SQ. Uses
-// a ring without DEFER_TASKRUN so those completions land in the CQ during
+// Pin: get_sqe() on a full SQ submits (and may reap) from inside the
+// arming. The completions it produces must still be reaped and resumed --
+// run() must not block in submit_and_wait with runnable work. An 8-entry
+// ring, 8 already-ready polls (they complete while being armed). Uses a
+// ring without DEFER_TASKRUN so those completions land in the CQ during
 // the nested submit itself.
 TEST(RunLoopTest, WakeArmOnFullSqDoesNotStrandReapedWork)
 {

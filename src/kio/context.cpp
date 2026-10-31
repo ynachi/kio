@@ -1,7 +1,5 @@
 #include "kio/context.h"
 
-#include <sys/eventfd.h>
-
 #include <absl/log/check.h>
 #include <absl/log/log.h>
 
@@ -90,30 +88,13 @@ void Context::run(const std::stop_token& st) noexcept
     // (and every post/note_park from primitives) assumes one driver.
     check_loop_thread();
 
-    if (st.stop_possible() && !wake_fd_.valid())
-    {
-        wake_fd_.reset(::eventfd(0, EFD_CLOEXEC));  // blocking on purpose
-        CHECK(wake_fd_.valid()) << "eventfd failed: " << std::strerror(errno);
-    }
-
-    // Runs synchronously on the REQUESTER's thread. Captures an int, not `this`:
-    // the foreign thread never touches the Context. Destroyed at the end of
-    // run(); wake_fd_ is a member, so it outlives the callback.
-    std::stop_callback wake_on_stop(st,
-                                    [fd = wake_fd_.get()]() noexcept
-                                    {
-                                        constexpr std::uint64_t one = 1;
-                                        (void)!::write(fd, &one, sizeof one);
-                                    });
-
     constexpr std::uint64_t kChunk = 256;
     std::coroutine_handle<> chunk[kChunk];
-    // Drain tick: once a stop has latched the force-drain, the loop waits
-    // with this deadline instead of unbounded, so it re-checks quiesce
-    // even if a cancelled op's CQE is slow to land. The cross-thread stop
-    // wake itself is the eventfd above (wake_on_stop + arm_wake), not
-    // this tick. Deliberately not a knob. Non-const: the pinned
-    // liburing's wait_timeout takes a plain __kernel_timespec*.
+    // Stop-observation tick: how often a blocked wait re-arms. The
+    // in-kernel deadline is the ONLY sanctioned cross-thread wake --
+    // no waker fd, ever (sharding.md §6). Pinned by the shutdown tests;
+    // deliberately not a knob: one stop mode, no knobs. Non-const: the
+    // pinned liburing's wait_timeout takes a plain __kernel_timespec*.
     static __kernel_timespec kStopPoll{.tv_sec = 0, .tv_nsec = 50'000'000};
 
     for (;;)
@@ -170,23 +151,18 @@ void Context::run(const std::stop_token& st) noexcept
         // Phase 2: submit, and block for a CQE only when nothing is
         // runnable. The unbounded wait is legal only when no stop can
         // EVER be observed (default token, or every stop_source
-        // destroyed unrequested): otherwise the deadline is the wake.
-        // canceling_all_ -- not the token -- gates the unbounded branch,
-        // so a latched drain never sleeps unbounded.
+        // destroyed unrequested): otherwise the 50 ms in-kernel deadline
+        // is the wake. canceling_all_ -- not the token -- gates the
+        // unbounded branch, so a latched drain never sleeps unbounded.
         int r = -1;
         if (!ready_list_.empty())
         {
             r = io_uring_submit_and_get_events(&ring_);
         }
-        else if (!canceling_all_)
+        else if (!canceling_all_ && !st.stop_possible())
         {
-            if (st.stop_possible())
-            {
-                arm_wake();
-            }
-            // arm_wake() takes an SQE via get_sqe(); on a full SQ whose
-            // submit hits -EBUSY/-EAGAIN, submit_or_die() reaps nested
-            // and may have just posted runnable work. Never block on it.
+            // Never block while runnable work is queued: an earlier reap
+            // (e.g. submit_or_die() on a full SQ) may have posted some.
             r = ready_list_.empty() ? io_uring_submit_and_wait(&ring_, 1) : io_uring_submit_and_get_events(&ring_);
         }
         else
@@ -269,13 +245,6 @@ void Context::reap() noexcept
         ++n;
         const std::uint64_t ud = io_uring_cqe_get_data64(cqe);
 
-        if (ud == detail::kWakeTag)
-        {
-            wake_armed_ = false;
-            CHECK(cqe->res >= 0 || cqe->res == -ECANCELED) << "wake eventfd read failed: " << std::strerror(-cqe->res);
-            continue;
-        }
-
         if (ud & detail::kIgnoreTag)
         {
             continue;
@@ -342,17 +311,5 @@ void Context::activate() noexcept
     }
 
     is_activated_ = true;
-}
-
-void Context::arm_wake() noexcept
-{
-    if (wake_armed_)
-    {
-        return;
-    }
-    io_uring_sqe* s = get_sqe();
-    io_uring_prep_read(s, wake_fd_.get(), &wake_buf_, sizeof wake_buf_, ~0ULL);
-    io_uring_sqe_set_data64(s, detail::kWakeTag);
-    wake_armed_ = true;
 }
 }  // namespace kio::io

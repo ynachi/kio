@@ -22,7 +22,6 @@ class UniqueFd;
 namespace kio::detail
 {
 inline constexpr std::uint64_t kIgnoreTag = 1;
-inline constexpr std::uint64_t kWakeTag = 3;
 
 // Lifecycle only, and terminal: Created -> Inflight -> Done. Cancel intent
 // is a separate flag bit, NOT a lifecycle state.  Canceled-as-a-state
