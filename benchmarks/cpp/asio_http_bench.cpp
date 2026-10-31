@@ -144,20 +144,19 @@ public:
 private:
     void do_accept()
     {
-        acceptor_.async_accept(
-            asio::make_strand(io_),
-            [this](const boost::system::error_code& ec, tcp::socket socket)
-            {
-                if (!ec)
-                {
-                    socket.set_option(tcp::no_delay(true));
-                    std::make_shared<Session>(std::move(socket))->start();
-                }
-                if (!g_stop_requested.load(std::memory_order_relaxed))
-                {
-                    do_accept();
-                }
-            });
+        acceptor_.async_accept(asio::make_strand(io_),
+                               [this](const boost::system::error_code& ec, tcp::socket socket)
+                               {
+                                   if (!ec)
+                                   {
+                                       socket.set_option(tcp::no_delay(true));
+                                       std::make_shared<Session>(std::move(socket))->start();
+                                   }
+                                   if (!g_stop_requested.load(std::memory_order_relaxed))
+                                   {
+                                       do_accept();
+                                   }
+                               });
     }
 };
 }  // namespace

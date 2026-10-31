@@ -10,15 +10,16 @@
 //   hey -n 100000 -c 400 http://localhost:8080/
 //
 
-#include <csignal>
-#include <gflags/gflags.h>
-#include <iostream>
-
 #include "kio/core/async_logger.h"
 #include "kio/core/bytes_mut.h"
 #include "kio/core/coro.h"
 #include "kio/core/worker_pool.h"
 #include "kio/net/net.h"
+
+#include <csignal>
+#include <iostream>
+
+#include <gflags/gflags.h>
 
 using namespace kio;
 using namespace kio::io;
@@ -35,12 +36,12 @@ using namespace kio;
 using namespace kio::io;
 // Static HTTP response - pre-formatted to avoid allocations
 static constexpr std::string_view HTTP_RESPONSE =
-        "HTTP/1.1 200 OK\r\n"
-        "Content-Type: text/plain\r\n"
-        "Content-Length: 13\r\n"
-        "Connection: keep-alive\r\n"
-        "\r\n"
-        "Hello, World!";
+    "HTTP/1.1 200 OK\r\n"
+    "Content-Type: text/plain\r\n"
+    "Content-Length: 13\r\n"
+    "Connection: keep-alive\r\n"
+    "\r\n"
+    "Hello, World!";
 
 // HTTP request handler with BytesMut
 DetachedTask handle_client(Worker& worker, const int client_fd)
@@ -66,8 +67,8 @@ DetachedTask handle_client(Worker& worker, const int client_fd)
             // We have a complete request, send response
             // Use async_write_exact to ensure all bytes are sent (matching Photon behavior)
 
-            if (auto sent = co_await worker.AsyncWriteExact(client_fd,
-                                                            std::span(HTTP_RESPONSE.data(), HTTP_RESPONSE.size()));
+            if (auto sent =
+                    co_await worker.AsyncWriteExact(client_fd, std::span(HTTP_RESPONSE.data(), HTTP_RESPONSE.size()));
                 !sent.has_value())
             {
                 break;

@@ -18,11 +18,11 @@
 #define BOOST_ASIO_HAS_FILE
 #define BOOST_ERROR_CODE_HEADER_ONLY
 #define BOOST_SYSTEM_NO_DEPRECATED
+#include "kio/core/io.h"
+
 #include <boost/asio.hpp>
 #include <boost/asio/random_access_file.hpp>
 #include <boost/asio/write_at.hpp>
-
-#include "kio/core/io.h"
 
 namespace
 {

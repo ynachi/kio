@@ -17,21 +17,22 @@
 // Everything that could bias the comparison one way is called out at the end
 // of this file; read it before quoting a number.
 
-#include <seastar/core/app-template.hh>
-#include <seastar/core/thread.hh>
-#include <seastar/core/reactor.hh>
-#include <seastar/core/future.hh>
-#include <seastar/core/iostream.hh>
-#include <seastar/net/api.hh>
-
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string_view>
 
+#include <seastar/core/app-template.hh>
+#include <seastar/core/future.hh>
+#include <seastar/core/iostream.hh>
+#include <seastar/core/reactor.hh>
+#include <seastar/core/thread.hh>
+#include <seastar/net/api.hh>
+
 using namespace seastar;
 
-namespace {
+namespace
+{
 
 // Byte-for-byte identical to kHttpResponse in kio_http_bench.cpp. If you change
 // one, change the other -- an unequal response size silently changes how many
@@ -52,38 +53,47 @@ constexpr std::string_view kHttpResponse =
 // own demos leak connection objects: the object lives until the process exits.
 // A malloc/free per connection would otherwise show up in the accept path,
 // which is the thing under test.
-class connection {
+class connection
+{
     connected_socket cs_;
     input_stream<char> in_;
     output_stream<char> out_;
 
 public:
     explicit connection(connected_socket cs)
-        : cs_(std::move(cs))
-        , in_(cs_.input())
-        // kio writes straight to the fd. Seastar's output_stream buffers, so
-        // this is the closest it gets; a small buffer keeps the handicap from
-        // being larger than it needs to be. See FAIRNESS NOTES below.
-        , out_(cs_.output(512)) {
+        : cs_(std::move(cs)),
+          in_(cs_.input())
+          // kio writes straight to the fd. Seastar's output_stream buffers, so
+          // this is the closest it gets; a small buffer keeps the handicap from
+          // being larger than it needs to be. See FAIRNESS NOTES below.
+          ,
+          out_(cs_.output(512))
+    {
         // kio_http_bench does not set TCP_NODELAY, so neither do we -- setting
         // it on one side and not the other would be a silent, huge bias.
     }
 
-    void run() {
+    void run()
+    {
         in_.read_up_to(4096)
-            .then([this](temporary_buffer<char>) {
-                if (in_.eof()) {
-                    return make_ready_future<>();
-                }
-                // kio ignores how much it read and always writes the whole
-                // canned response; match that rather than being cleverer.
-                return out_.write(kHttpResponse.data(), kHttpResponse.size()).then([this] { return out_.flush(); });
-            })
+            .then(
+                [this](temporary_buffer<char>)
+                {
+                    if (in_.eof())
+                    {
+                        return make_ready_future<>();
+                    }
+                    // kio ignores how much it read and always writes the whole
+                    // canned response; match that rather than being cleverer.
+                    return out_.write(kHttpResponse.data(), kHttpResponse.size()).then([this] { return out_.flush(); });
+                })
             .then([this] { run(); })
-            .handle_exception([](std::exception_ptr) {
-                // Connection reset / peer closed. kio's handle_client also treats
-                // any read error as "this connection is finished".
-            });
+            .handle_exception(
+                [](std::exception_ptr)
+                {
+                    // Connection reset / peer closed. kio's handle_client also treats
+                    // any read error as "this connection is finished".
+                });
     }
 };
 
@@ -92,16 +102,20 @@ public:
 // equivalent of kio's --dispatch mode (one accepting thread handing connections
 // to workers). The listener is threaded through by value so the recursive call
 // keeps it alive.
-future<> accept_loop(server_socket listener) {
-    return listener.accept().then([l = std::move(listener)](accept_result ar) mutable {
-        (new connection(std::move(ar.connection)))->run();
-        return accept_loop(std::move(l));
-    });
+future<> accept_loop(server_socket listener)
+{
+    return listener.accept().then(
+        [l = std::move(listener)](accept_result ar) mutable
+        {
+            (new connection(std::move(ar.connection)))->run();
+            return accept_loop(std::move(l));
+        });
 }
 
-} // anonymous namespace
+}  // anonymous namespace
 
-int main(int ac, char** av) {
+int main(int ac, char** av)
+{
     // NOTE: the port is read from the environment, not argv. app_template
     // parses argv itself with boost::program_options and hard-errors on any
     // option it does not recognise, so passing --port here would kill the
@@ -109,26 +123,29 @@ int main(int ac, char** av) {
     // Seastar's own flags (-c, --overprovisioned, --reactor-backend, ...),
     // which is exactly what run_kio_vs_seastar.sh needs to drive.
     uint16_t port = 8080;
-    if (const char* p = std::getenv("BENCH_PORT")) {
+    if (const char* p = std::getenv("BENCH_PORT"))
+    {
         port = static_cast<uint16_t>(std::atoi(p));
     }
 
     app_template app;
 
-    return app.run(ac, av, [port] {
-        listen_options lo;
-        lo.reuse_address = true;
-        lo.listen_backlog = 4096;  // matches kio's TcpListener::Bind(port, ..., 4096)
+    return app.run(ac, av,
+                   [port]
+                   {
+                       listen_options lo;
+                       lo.reuse_address = true;
+                       lo.listen_backlog = 4096;  // matches kio's TcpListener::Bind(port, ..., 4096)
 
-        // seastar::listen() returns a server_socket by value, synchronously --
-        // only accept() is a future.
-        auto listener = listen(ipv4_addr{"0.0.0.0", port}, lo);
+                       // seastar::listen() returns a server_socket by value, synchronously --
+                       // only accept() is a future.
+                       auto listener = listen(ipv4_addr{"0.0.0.0", port}, lo);
 
-        std::printf("seastar_http_bench listening on port %u shards=%u\n", port, smp::count);
-        std::fflush(stdout);
+                       std::printf("seastar_http_bench listening on port %u shards=%u\n", port, smp::count);
+                       std::fflush(stdout);
 
-        return accept_loop(std::move(listener));
-    });
+                       return accept_loop(std::move(listener));
+                   });
 }
 
 // FAIRNESS NOTES -- read before quoting any number from this binary.

@@ -1,5 +1,5 @@
-#include "bitcask/segment.hpp"
 #include "kio/core/io.h"
+
 #include "kio/logger.hpp"
 
 #include <array>
@@ -17,6 +17,8 @@
 #include <unistd.h>
 
 #include <sys/uio.h>
+
+#include "bitcask/segment.hpp"
 
 namespace fs = std::filesystem;
 
@@ -258,7 +260,8 @@ void bench_raw_pwritev(const Options& opts)
                     {{&hdr, sizeof(hdr)},
                      {key.data(), key.size()},
                      {value.data(), value.size()},
-                     {&payload_crc, sizeof(payload_crc)}}};
+                     {&payload_crc, sizeof(payload_crc)}}
+                };
 
                 const auto written = ::pwritev(fd, iovs.data(), static_cast<int>(iovs.size()), offset);
                 if (written < 0)
@@ -360,7 +363,8 @@ void bench_raw_buffered_pwrite(const Options& opts)
                         {{&hdr, sizeof(hdr)},
                          {key.data(), key.size()},
                          {value.data(), value.size()},
-                         {&payload_crc, sizeof(payload_crc)}}};
+                         {&payload_crc, sizeof(payload_crc)}}
+                    };
 
                     const auto written = ::pwritev(fd, iovs.data(), static_cast<int>(iovs.size()), file_offset);
                     if (written < 0)

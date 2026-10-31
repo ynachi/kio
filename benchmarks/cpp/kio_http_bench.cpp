@@ -130,8 +130,7 @@ kio::Task<void> handle_client(kio::IO& worker, kio::Fd client_fd)
     co_return {};
 }
 
-kio::Task<void> dispatch_accept_loop(kio::IoContext& ctx, kio::IO& dispatcher, uint16_t port,
-                                       std::stop_token st)
+kio::Task<void> dispatch_accept_loop(kio::IoContext& ctx, kio::IO& dispatcher, uint16_t port, std::stop_token st)
 {
     auto listener = kio::TcpListener::Bind(port, "0.0.0.0", 4096);
     if (!listener)
